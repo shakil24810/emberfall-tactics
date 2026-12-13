@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Tactics</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: radial-gradient(1200px 700px at 50% -10%, #3a2b4f, #171221 60%, #0d0a14); color: #f3e9d2; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 18px; }
+  h1 { font-size: 34px; letter-spacing: 3px; color: #ffb45e; text-shadow: 0 2px 18px rgba(255,140,40,.45); }
+  .sub { color: #cbb8e8; margin: 4px 0 14px; font-style: italic; }
+  #wrap { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; justify-content: center; }
+  #board { display: grid; grid-template-columns: repeat(10, 62px); grid-template-rows: repeat(8, 62px); gap: 3px; background: #241a33; padding: 10px; border-radius: 14px; border: 2px solid #57406e; box-shadow: 0 18px 50px rgba(0,0,0,.55); }
+  .tile { border-radius: 8px; position: relative; cursor: pointer; transition: filter .12s, transform .12s; }
+  .tile:hover { filter: brightness(1.18); }
+  .grass { background: linear-gradient(145deg, #4d7c4a, #3a6138); }
+  .grass2 { background: linear-gradient(145deg, #557f4e, #40663c); }
+  .forest { background: linear-gradient(145deg, #2e5b3a, #21452c); }
+  .forest::after { content: "🌲"; position: absolute; right: 2px; top: 0; font-size: 15px; opacity: .9; }
+  .rock { background: linear-gradient(145deg, #6b6570, #4c4750); }
+  .rock::after { content: "⛰️"; position: absolute; right: 2px; top: 0; font-size: 15px; }
+  .water { background: linear-gradient(145deg, #2e6b9e, #1f4d75); }
+  .water::after { content: "🌊"; position: absolute; right: 2px; top: 0; font-size: 13px; opacity: .8; }
+  .move { outline: 3px solid #ffd76a; outline-offset: -3px; }
+  .attack { outline: 3px solid #ff5a4e; outline-offset: -3px; }
+  .selected { outline: 3px solid #fff; outline-offset: -3px; }
+  .unit { position: absolute; inset: 5px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px; border: 3px solid; box-shadow: 0 4px 10px rgba(0,0,0,.5); transition: transform .18s; z-index: 2; }
+  .unit:hover { transform: scale(1.1); }
+  .player { background: radial-gradient(circle at 35% 30%, #ffe9b8, #d99a3d); border-color: #fff3d6; }
+  .enemy { background: radial-gradient(circle at 35% 30%, #ffb0a0, #b03a30); border-color: #ffd2c8; }
+  .done { filter: grayscale(.75) brightness(.75); }
+  .hp { position: absolute; left: 4px; right: 4px; bottom: 2px; height: 6px; background: rgba(0,0,0,.55); border-radius: 3px; overflow: hidden; z-index: 3; }
+  .hp > div { height: 100%; background: linear-gradient(90deg, #7be382, #3fae5a); transition: width .3s; }
+  .enemyhp > div { background: linear-gradient(90deg, #ff9a7a, #e04a3a); }
+  .float { position: absolute; left: 50%; top: 2px; transform: translateX(-50%); font-weight: bold; color: #ffe27a; text-shadow: 0 1px 4px #000; animation: rise 1s forwards; z-index: 5; pointer-events: none; }
+  @keyframes rise { to { top: -26px; opacity: 0; } }
+  #side { width: 280px; background: rgba(36,26,51,.92); border: 2px solid #57406e; border-radius: 14px; padding: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+  #turn { font-size: 20px; color: #ffb45e; margin-bottom: 8px; }
+  #info { min-height: 118px; line-height: 1.45; color: #e8dcff; font-size: 15px; }
+  #log { margin-top: 10px; height: 150px; overflow-y: auto; font-size: 13px; color: #bfa8dd; border-top: 1px solid #57406e; padding-top: 8px; line-height: 1.5; }
+  button { width: 100%; padding: 12px; margin-top: 12px; font: inherit; font-size: 17px; font-weight: bold; color: #2a1a08; background: linear-gradient(180deg, #ffd76a, #f0a83e); border: 0; border-radius: 10px; cursor: pointer; box-shadow: 0 6px 18px rgba(240,168,62,.35); }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .45; cursor: default; }
+  #banner { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10,6,18,.72); z-index: 10; }
+  #banner .card { background: #241a33; border: 2px solid #ffb45e; border-radius: 18px; padding: 36px 48px; text-align: center; box-shadow: 0 24px 80px rgba(0,0,0,.7); }
+  #banner h2 { font-size: 40px; color: #ffb45e; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<h1>⚔️ EMBERFALL TACTICS</h1>
+<div class="sub">Command the Ember Guard. Rout the Ashen Horde before the valley falls.</div>
+<div id="wrap">
+  <div id="board"></div>
+  <div id="side">
+    <div id="turn">Round 1 — Your turn</div>
+    <div id="info">Select a golden unit. Yellow tiles are moves, red outlines are attacks. Forest gives +2 defence, hills +1 range for archers, water blocks movement.</div>
+    <button id="end">End Turn ⏭️</button>
+    <button id="restart" style="background:linear-gradient(180deg,#cbb8e8,#8f76b8);color:#1d1230">Restart Battle</button>
+    <div id="log"></div>
+  </div>
+</div>
+<div id="banner"><div class="card"><h2 id="bannerTitle"></h2><p id="bannerText"></p><button onclick="location.reload()">Play Again</button></div></div>
+<script>
+const W = 10, H = 8;
+const terrain = [
+  "..........",
+  ".ff....rr.",
+  ".f..ww..r.",
+  "....ww....",
+  "..r....ff.",
+  ".r..ww..f.",
+  "....ww....",
+  ".ff....rr.",
+];
+const KINDS = {
+  knight: { icon: "🛡️", name: "Knight", hp: 30, atk: 10, def: 4, move: 3, range: 1 },
+  archer: { icon: "🏹", name: "Archer", hp: 20, atk: 9, def: 1, move: 3, range: 3 },
+  mage:   { icon: "🔮", name: "Mage", hp: 18, atk: 13, def: 0, move: 2, range: 2 },
+  brute:  { icon: "👹", name: "Brute", hp: 34, atk: 11, def: 3, move: 3, range: 1 },
+  goblin: { icon: "👺", name: "Goblin", hp: 18, atk: 8, def: 1, move: 4, range: 1 },
+  shaman: { icon: "🧙", name: "Shaman", hp: 20, atk: 11, def: 1, move: 2, range: 2 },
+};
+let units, selected, round, busy, over;
+const boardEl = document.getElementById('board');
+const infoEl = document.getElementById('info');
+const logEl = document.getElementById('log');
+const turnEl = document.getElementById('turn');
+let audio;
+function beep(freq, dur = .12, type = 'triangle', vol = .12) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+  } catch (e) {}
+}
+function log(msg) { logEl.innerHTML += msg + "<br>"; logEl.scrollTop = logEl.scrollHeight; }
+function tileAt(x, y) { return terrain[y][x]; }
+function unitAt(x, y) { return units.find(u => u.hp > 0 && u.x === x && u.y === y); }
+function dist(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+function rangeOf(u) { return KINDS[u.kind].range + (u.kind === 'archer' && tileAt(u.x, u.y) === 'r' ? 1 : 0); }
+function defenceOf(u) { return KINDS[u.kind].def + (tileAt(u.x, u.y) === 'f' ? 2 : 0); }
+function reachable(u) {
+  const seen = new Map([[u.x + ',' + u.y, 0]]); const q = [[u.x, u.y, 0]]; const out = [];
+  while (q.length) {
+    const [x, y, d] = q.shift();
+    if (d === KINDS[u.kind].move) continue;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy, key = nx + ',' + ny;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(key)) continue;
+      if (tileAt(nx, ny) === 'w' || unitAt(nx, ny)) continue;
+      seen.set(key, d + 1); q.push([nx, ny, d + 1]); out.push([nx, ny]);
+    }
+  }
+  return out;
+}
+function setup() {
+  units = [
+    { kind: 'knight', side: 'player', x: 1, y: 6 }, { kind: 'knight', side: 'player', x: 2, y: 7 },
+    { kind: 'archer', side: 'player', x: 0, y: 5 }, { kind: 'archer', side: 'player', x: 3, y: 7 },
+    { kind: 'mage', side: 'player', x: 1, y: 7 },
+    { kind: 'brute', side: 'enemy', x: 8, y: 1 }, { kind: 'brute', side: 'enemy', x: 7, y: 0 },
+    { kind: 'goblin', side: 'enemy', x: 9, y: 2 }, { kind: 'goblin', side: 'enemy', x: 6, y: 1 },
+    { kind: 'shaman', side: 'enemy', x: 8, y: 0 },
+  ].map(u => ({ ...u, hp: KINDS[u.kind].hp, max: KINDS[u.kind].hp, acted: false, moved: false }));
+  selected = null; round = 1; busy = false; over = false;
+  logEl.innerHTML = ""; log("⚔️ The Ashen Horde advances from the north-east!");
+  render();
+}
+function render(floats = {}) {
+  boardEl.innerHTML = "";
+  const moves = selected && !selected.moved ? reachable(selected) : [];
+  const targets = selected && !selected.acted
+    ? units.filter(u => u.side === 'enemy' && u.hp > 0 && dist(selected, u) <= rangeOf(selected)) : [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = tileAt(x, y);
+    const el = document.createElement('div');
+    el.className = 'tile ' + (t === 'f' ? 'forest' : t === 'r' ? 'rock' : t === 'w' ? 'water' : (x + y) % 2 ? 'grass' : 'grass2');
+    if (moves.some(([mx, my]) => mx === x && my === y)) el.classList.add('move');
+    const u = unitAt(x, y);
+    if (u && targets.includes(u)) el.classList.add('attack');
+    if (u && u === selected) el.classList.add('selected');
+    if (u) {
+      const ue = document.createElement('div');
+      ue.className = 'unit ' + u.side + (u.side === 'player' && u.acted && u.moved ? ' done' : '');
+      ue.textContent = KINDS[u.kind].icon;
+      ue.title = `${KINDS[u.kind].name} — HP ${u.hp}/${u.max}`;
+      el.appendChild(ue);
+      const hp = document.createElement('div');
+      hp.className = 'hp' + (u.side === 'enemy' ? ' enemyhp' : '');
+      hp.innerHTML = `<div style="width:${Math.max(0, u.hp / u.max * 100)}%"></div>`;
+      el.appendChild(hp);
+    }
+    if (floats[x + ',' + y]) {
+      const f = document.createElement('div'); f.className = 'float'; f.textContent = floats[x + ',' + y];
+      el.appendChild(f);
+    }
+    el.onclick = () => click(x, y);
+    boardEl.appendChild(el);
+  }
+  turnEl.textContent = over ? "Battle over" : `Round ${round} — ${busy ? "Enemy turn" : "Your turn"}`;
+  document.getElementById('end').disabled = busy || over;
+  const alive = s => units.filter(u => u.side === s && u.hp > 0).length;
+  if (!selected) infoEl.innerHTML = `Ember Guard: <b>${alive('player')}</b> standing · Ashen Horde: <b>${alive('enemy')}</b> remaining.<br><br>Select a golden unit. Yellow tiles are moves, red outlines are attacks. Forest +2 defence, hills +1 archer range, water blocks.`;
+}
+function describe(u) {
+  const k = KINDS[u.kind];
+  infoEl.innerHTML = `<b>${k.icon} ${k.name}</b> (${u.side === 'player' ? 'Ember Guard' : 'Ashen Horde'})<br>HP ${u.hp}/${u.max} · ATK ${k.atk} · DEF ${defenceOf(u)}<br>Move ${k.move} · Range ${rangeOf(u)}${u.side === 'player' ? `<br>${u.moved ? '✔ Moved' : '○ Can move'} · ${u.acted ? '✔ Attacked' : '○ Can attack'}` : ''}`;
+}
+function attack(attacker, defender) {
+  const dmg = Math.max(1, KINDS[attacker.kind].atk - defenceOf(defender) + Math.floor(Math.random() * 4));
+  defender.hp -= dmg;
+  beep(attacker.side === 'player' ? 520 : 220, .16, 'sawtooth', .08);
+  log(`${KINDS[attacker.kind].icon} ${KINDS[attacker.kind].name} hits ${KINDS[defender.kind].name} for <b>${dmg}</b>${defender.hp <= 0 ? ' — slain! 💀' : ''}`);
+  render({ [defender.x + ',' + defender.y]: '-' + dmg });
+  checkEnd();
+}
+function checkEnd() {
+  const p = units.some(u => u.side === 'player' && u.hp > 0);
+  const e = units.some(u => u.side === 'enemy' && u.hp > 0);
+  if (p && e) return;
+  over = true;
+  document.getElementById('bannerTitle').textContent = p ? "🏆 VICTORY!" : "💀 DEFEAT";
+  document.getElementById('bannerText').textContent = p
+    ? `The valley is safe. You won in ${round} rounds with ${units.filter(u => u.side === 'player' && u.hp > 0).length} heroes standing.`
+    : "The Ember Guard has fallen. The valley burns... this time.";
+  document.getElementById('banner').style.display = 'flex';
+  beep(p ? 880 : 140, .5, 'triangle', .15);
+  render();
+}
+function click(x, y) {
+  if (busy || over) return;
+  const u = unitAt(x, y);
+  if (selected && u && u.side === 'enemy' && !selected.acted && dist(selected, u) <= rangeOf(selected)) {
+    selected.acted = true; attack(selected, u);
+    if (selected.hp > 0) describe(selected);
+    return;
+  }
+  if (u && u.side === 'player') { selected = u; beep(660, .07); describe(u); render(); return; }
+  if (selected && !selected.moved && reachable(selected).some(([mx, my]) => mx === x && my === y)) {
+    selected.x = x; selected.y = y; selected.moved = true; beep(440, .09);
+    log(`${KINDS[selected.kind].icon} ${KINDS[selected.kind].name} advances.`);
+    describe(selected); render(); return;
+  }
+  if (u) { describe(u); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function enemyTurn() {
+  if (over) return;
+  busy = true; selected = null; render();
+  log("🔥 The Ashen Horde moves...");
+  for (const e of units.filter(u => u.side === 'enemy' && u.hp > 0)) {
+    if (over) break;
+    await sleep(420);
+    const targets = units.filter(u => u.side === 'player' && u.hp > 0)
+      .sort((a, b) => dist(e, a) - dist(e, b));
+    if (!targets.length) break;
+    let target = targets[0];
+    if (dist(e, target) > rangeOf(e)) {
+      const spots = reachable(e).sort((a, b) =>
+        (Math.abs(a[0] - target.x) + Math.abs(a[1] - target.y)) -
+        (Math.abs(b[0] - target.x) + Math.abs(b[1] - target.y)));
+      if (spots.length) { [e.x, e.y] = spots[0]; beep(300, .08); render(); await sleep(320); }
+    }
+    target = units.filter(u => u.side === 'player' && u.hp > 0 && dist(e, u) <= rangeOf(e))
+      .sort((a, b) => a.hp - b.hp)[0];
+    if (target) attack(e, target);
+  }
+  busy = false; round++;
+  units.forEach(u => { u.acted = false; u.moved = false; });
+  if (!over) log(`— Round ${round}: your move, Commander.`);
+  render();
+}
+document.getElementById('end').onclick = enemyTurn;
+document.getElementById('restart').onclick = () => { document.getElementById('banner').style.display = 'none'; setup(); };
+document.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enemyTurn(); } });
+setup();
+// Screenshot poses: ?shot=play shows a selected knight's move tiles; ?shot=battle shows mid-battle.
+const shot = new URLSearchParams(location.search).get('shot');
+if (shot === 'play') {
+  selected = units[0]; describe(selected); render();
+  log("🛡️ Knight selected — yellow tiles are his moves.");
+} else if (shot === 'battle') {
+  round = 4;
+  const pos = [[4,4],[3,5],[2,4],[4,6],[3,6],[6,3],[5,2],[7,4],[6,4],[7,2]];
+  units.forEach((u, i) => { [u.x, u.y] = pos[i]; });
+  units[0].hp = 19; units[2].hp = 14; units[5].hp = 16; units[7].hp = 9; units[8].hp = 12;
+  selected = units[2]; describe(selected);
+  log("🏹 Archer takes aim at the Brute!");
+  log("👹 Brute smashes the Knight for 11!");
+  render();
+}
+</script>
+</body>
+</html>
